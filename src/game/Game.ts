@@ -1,0 +1,183 @@
+import { Input } from './Input';
+import { Player } from './Player';
+import { Level } from './Level';
+import { Fire } from './Fire';
+import { checkCollision } from './Collision';
+import { AshParticle } from './AshParticle';
+
+type GameState = 'PLAYING' | 'WON' | 'GAMEOVER';
+
+export class Game {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private lastTime: number = 0;
+  private isRunning: boolean = false;
+  private input: Input;
+  private player: Player;
+  private level: Level;
+  private fires: Fire[] = [];
+  private ashParticles: AshParticle[] = [];
+  private cameraX: number = 0;
+  private state: GameState = 'PLAYING';
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not get 2D context');
+    this.ctx = context;
+    this.input = new Input();
+    this.player = new Player(100, 100);
+    this.level = new Level();
+    
+    // Initialize fires
+    this.fires.push(new Fire(500, 440, 60, 60));
+    this.fires.push(new Fire(800, 240, 80, 80));
+    this.fires.push(new Fire(1100, 140, 100, 100));
+    this.fires.push(new Fire(1500, 290, 120, 120));
+
+    // Initialize atmosphere
+    for (let i = 0; i < 50; i++) {
+      this.ashParticles.push(new AshParticle(this.canvas.width, this.canvas.height));
+    }
+
+    // Set initial canvas size
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  private resize() {
+    this.canvas.width = window.innerWidth;
+    this.canvas.height = window.innerHeight;
+  }
+
+  public start() {
+    this.isRunning = true;
+    requestAnimationFrame(this.loop.bind(this));
+  }
+
+  public stop() {
+    this.isRunning = false;
+  }
+
+  private loop(timeStamp: number) {
+    if (!this.isRunning) return;
+
+    const deltaTime = timeStamp - this.lastTime;
+    this.lastTime = timeStamp;
+
+    if (this.state === 'PLAYING') {
+      this.update(deltaTime);
+    }
+    this.draw();
+
+    requestAnimationFrame(this.loop.bind(this));
+  }
+
+  private update(deltaTime: number) {
+    this.player.update(deltaTime, this.input, this.level, this.cameraX);
+    
+    // Update fires
+    this.fires.forEach(f => f.update(deltaTime));
+    
+    // Water vs Fire collision
+    this.player.waterParticles.forEach(p => {
+      const pRect = { x: p.x, y: p.y, width: p.radius * 2, height: p.radius * 2 };
+      this.fires.forEach(f => {
+        if (checkCollision(pRect, f)) {
+          f.takeDamage(2);
+          p.life = 0;
+        }
+      });
+    });
+
+    // Player vs Fire collision (Damage)
+    this.fires.forEach(f => {
+      if (checkCollision(this.player, f)) {
+        this.state = 'GAMEOVER';
+      }
+    });
+
+    // Remove extinguished fires
+    this.fires = this.fires.filter(f => f.health > 0);
+    
+    // Victory Condition
+    if (this.fires.length === 0) {
+      this.state = 'WON';
+    }
+
+    // Update ash
+    this.ashParticles.forEach(p => p.update(this.canvas.width, this.canvas.height, this.cameraX));
+    
+    // Camera follow
+    const targetX = this.player.x - this.canvas.width / 2 + this.player.width / 2;
+    this.cameraX += (targetX - this.cameraX) * 0.1;
+    this.cameraX = Math.max(0, this.cameraX);
+  }
+
+  private draw() {
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    
+    // Sky Gradient
+    const skyGrad = this.ctx.createLinearGradient(0, 0, 0, this.canvas.height);
+    skyGrad.addColorStop(0, '#0a0a0a');
+    skyGrad.addColorStop(1, '#2c0000');
+    this.ctx.fillStyle = skyGrad;
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // Ash
+    this.ashParticles.forEach(p => p.draw(this.ctx, this.cameraX));
+
+    // Level
+    this.level.draw(this.ctx, this.cameraX);
+
+    // Fires
+    this.fires.forEach(f => f.draw(this.ctx, this.cameraX));
+
+    // Player
+    this.player.draw(this.ctx, this.cameraX);
+
+    // HUD
+    this.drawHUD();
+
+    if (this.state !== 'PLAYING') {
+      this.drawEndScreen();
+    }
+  }
+
+  private drawHUD() {
+    this.ctx.fillStyle = '#ff4500';
+    this.ctx.font = 'bold 24px Arial';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText('FIRE RANGER: ASHLINE', 20, 40);
+
+    // Water Tank
+    this.ctx.fillStyle = '#333';
+    this.ctx.fillRect(20, 60, 200, 20);
+    this.ctx.fillStyle = '#00aaff';
+    this.ctx.fillRect(20, 60, this.player.waterLevel * 2, 20);
+    this.ctx.strokeStyle = '#fff';
+    this.ctx.strokeRect(20, 60, 200, 20);
+    this.ctx.fillStyle = '#fff';
+    this.ctx.font = 'bold 12px Arial';
+    this.ctx.fillText('WATER TANK', 25, 75);
+
+    // Fire Count
+    this.ctx.fillStyle = '#ff4500';
+    this.ctx.fillText(`FIRES REMAINING: ${this.fires.length}`, 20, 110);
+  }
+
+  private drawEndScreen() {
+    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    this.ctx.textAlign = 'center';
+    this.ctx.fillStyle = this.state === 'WON' ? '#00ff00' : '#ff0000';
+    this.ctx.font = 'bold 64px Arial';
+    this.ctx.fillText(this.state === 'WON' ? 'MISSION SUCCESS!' : 'RANGER DOWN...', this.canvas.width / 2, this.canvas.height / 2);
+    
+    this.ctx.fillStyle = '#fff';
+    this.ctx.font = '24px Arial';
+    this.ctx.fillText(this.state === 'WON' ? 'You saved the forest!' : 'The inferno was too strong.', this.canvas.width / 2, this.canvas.height / 2 + 50);
+    this.ctx.fillText('Refresh to restart', this.canvas.width / 2, this.canvas.height / 2 + 100);
+  }
+}
