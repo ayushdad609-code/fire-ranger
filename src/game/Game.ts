@@ -4,6 +4,7 @@ import { Level } from './Level';
 import { Fire } from './Fire';
 import { checkCollision } from './Collision';
 import { AshParticle } from './AshParticle';
+import { SmokeParticle } from './SmokeParticle';
 
 type GameState = 'PLAYING' | 'WON' | 'GAMEOVER';
 
@@ -17,6 +18,7 @@ export class Game {
   private level!: Level;
   private fires: Fire[] = [];
   private ashParticles: AshParticle[] = [];
+  private smokeParticles: SmokeParticle[] = [];
   private cameraX: number = 0;
   private state: GameState = 'PLAYING';
 
@@ -39,6 +41,7 @@ export class Game {
     this.level = new Level();
     this.fires = [];
     this.ashParticles = [];
+    this.smokeParticles = [];
     this.cameraX = 0;
     this.state = 'PLAYING';
     this.lastTime = performance.now();
@@ -99,13 +102,20 @@ export class Game {
       this.state = 'GAMEOVER';
     }
     
-    // Update fires and handle spread
+    // Update fires and handle spread/smoke
     const newFires: Fire[] = [];
     this.fires.forEach(f => {
-      const spawned = f.update(deltaTime);
-      if (spawned) newFires.push(spawned);
+      const result = f.update(deltaTime);
+      if (result.spawnFire) newFires.push(result.spawnFire);
+      if (result.spawnSmoke) {
+        this.smokeParticles.push(new SmokeParticle(f.x + f.width / 2, f.y));
+      }
     });
     this.fires.push(...newFires);
+    
+    // Update smoke
+    this.smokeParticles.forEach(p => p.update());
+    this.smokeParticles = this.smokeParticles.filter(p => p.life > 0);
     
     // Water vs Fire collision
     this.player.waterParticles.forEach(p => {
@@ -144,7 +154,7 @@ export class Game {
 
   private draw() {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    
+
     // Sky Gradient
     const skyGrad = this.ctx.createLinearGradient(0, 0, 0, this.canvas.height);
     skyGrad.addColorStop(0, '#0a0a0a');
@@ -152,8 +162,14 @@ export class Game {
     this.ctx.fillStyle = skyGrad;
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
+    // Parallax Background
+    this.drawParallax();
+
     // Ash
     this.ashParticles.forEach(p => p.draw(this.ctx, this.cameraX));
+
+    // Smoke
+    this.smokeParticles.forEach(p => p.draw(this.ctx, this.cameraX));
 
     // Level
     this.level.draw(this.ctx, this.cameraX);
@@ -164,11 +180,46 @@ export class Game {
     // Player
     this.player.draw(this.ctx, this.cameraX);
 
+    // Heat Vignette
+    const vignette = this.ctx.createRadialGradient(
+      this.canvas.width / 2, this.canvas.height / 2, this.canvas.width / 4,
+      this.canvas.width / 2, this.canvas.height / 2, this.canvas.width
+    );
+    vignette.addColorStop(0, 'rgba(255, 69, 0, 0)');
+    vignette.addColorStop(1, 'rgba(255, 69, 0, 0.1)');
+    this.ctx.fillStyle = vignette;
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
     // HUD
     this.drawHUD();
 
     if (this.state !== 'PLAYING') {
       this.drawEndScreen();
+    }
+  }
+
+  private drawParallax() {
+    // Distant Mountains (Layer 1)
+    this.ctx.fillStyle = '#1a0000';
+    const layer1Offset = this.cameraX * 0.2;
+    for (let i = 0; i < 5; i++) {
+      this.ctx.beginPath();
+      this.ctx.moveTo(i * 600 - layer1Offset, this.canvas.height);
+      this.ctx.lineTo(i * 600 + 300 - layer1Offset, this.canvas.height - 300);
+      this.ctx.lineTo(i * 600 + 600 - layer1Offset, this.canvas.height);
+      this.ctx.fill();
+    }
+
+    // Distant Trees (Layer 2)
+    this.ctx.fillStyle = '#0a0a0a';
+    const layer2Offset = this.cameraX * 0.5;
+    for (let i = 0; i < 20; i++) {
+      const x = i * 150 - (layer2Offset % 150);
+      this.ctx.beginPath();
+      this.ctx.moveTo(x, this.canvas.height - 50);
+      this.ctx.lineTo(x + 25, this.canvas.height - 150);
+      this.ctx.lineTo(x + 50, this.canvas.height - 50);
+      this.ctx.fill();
     }
   }
 

@@ -21,6 +21,8 @@ export class Player {
   public waterParticles: WaterParticle[] = [];
   public waterLevel: number = 100;
   private shootCooldown: number = 0;
+  private animationTimer: number = 0;
+  private facing: number = 1; // 1 for right, -1 for left
 
   constructor(x: number, y: number) {
     this.x = x;
@@ -28,11 +30,15 @@ export class Player {
   }
 
   public update(deltaTime: number, input: Input, level: Level, cameraX: number) {
+    this.animationTimer += deltaTime * 0.01;
+
     // Horizontal movement
     if (input.isPressed('KeyA') || input.isPressed('ArrowLeft')) {
       this.vx = -this.speed;
+      this.facing = -1;
     } else if (input.isPressed('KeyD') || input.isPressed('ArrowRight')) {
       this.vx = this.speed;
+      this.facing = 1;
     } else {
       this.vx = 0;
     }
@@ -123,12 +129,70 @@ export class Player {
     // Draw particles
     this.waterParticles.forEach(p => p.draw(ctx, offsetX));
 
-    // Draw player
-    ctx.fillStyle = this.color;
-    ctx.fillRect(this.x - offsetX, this.y, this.width, this.height);
+    const drawX = this.x - offsetX;
+    const drawY = this.y;
+    const bob = Math.abs(this.vx) > 0 ? Math.sin(this.animationTimer * 2) * 4 : 0;
+
+    ctx.save();
     
-    // Draw "visor"
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(this.x + 25 - offsetX, this.y + 10, 15, 10);
+    // Flip if facing left
+    if (this.facing === -1) {
+      ctx.translate(drawX + this.width / 2, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-(drawX + this.width / 2), 0);
+    }
+
+    // Backpack (Water Tank)
+    ctx.fillStyle = '#444';
+    ctx.fillRect(drawX - 5, drawY + 15 + bob, 15, 30);
+    ctx.strokeStyle = '#222';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(drawX - 5, drawY + 15 + bob, 15, 30);
+
+    // Legs
+    ctx.fillStyle = '#111';
+    const legOffset = Math.sin(this.animationTimer * 4) * 10;
+    ctx.fillRect(drawX + 5, drawY + 40 + (this.vx !== 0 ? legOffset : 0), 12, 20); // Left leg
+    ctx.fillRect(drawX + 23, drawY + 40 + (this.vx !== 0 ? -legOffset : 0), 12, 20); // Right leg
+
+    // Body (Suit)
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.roundRect(drawX, drawY + 10 + bob, this.width, 40, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#005588';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Reflective stripes
+    ctx.fillStyle = '#ffff00';
+    ctx.fillRect(drawX, drawY + 25 + bob, this.width, 4);
+
+    // Helmet
+    ctx.fillStyle = '#ddd';
+    ctx.beginPath();
+    ctx.arc(drawX + this.width / 2, drawY + 10 + bob, 20, Math.PI, 0);
+    ctx.fill();
+    ctx.strokeStyle = '#999';
+    ctx.stroke();
+
+    // Visor
+    const grad = ctx.createLinearGradient(drawX + 15, drawY + bob, drawX + 40, drawY + 12 + bob);
+    grad.addColorStop(0, '#333');
+    grad.addColorStop(1, '#00aaff');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(drawX + 15, drawY + bob, 25, 12, 3);
+    ctx.fill();
+
+    // Hose (Simplified line)
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#222';
+    ctx.beginPath();
+    ctx.moveTo(drawX + 20, drawY + 35 + bob);
+    ctx.lineTo(drawX + 45, drawY + 30 + bob);
+    ctx.stroke();
+
+    ctx.restore();
   }
 }

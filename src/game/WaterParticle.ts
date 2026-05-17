@@ -1,8 +1,8 @@
 export class WaterParticle {
   public x: number;
   public y: number;
-  private vx: number;
-  private vy: number;
+  public vx: number;
+  public vy: number;
   public life: number = 100;
   public radius: number = 4;
 
@@ -21,9 +21,16 @@ export class WaterParticle {
   }
 
   public draw(ctx: CanvasRenderingContext2D, offsetX: number) {
+    ctx.save();
+    ctx.translate(this.x - offsetX, this.y);
+    const angle = Math.atan2(this.vy, this.vx);
+    ctx.rotate(angle);
+    
     ctx.fillStyle = `rgba(0, 170, 255, ${this.life / 100})`;
     ctx.beginPath();
-    ctx.arc(this.x - offsetX, this.y, this.radius, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, this.radius * 2, this.radius, 0, 0, Math.PI * 2);
     ctx.fill();
+    
+    ctx.restore();
   }
 }
