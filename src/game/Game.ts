@@ -13,12 +13,14 @@ export class Game {
   private lastTime: number = 0;
   private isRunning: boolean = false;
   private input: Input;
-  private player: Player;
-  private level: Level;
+  private player!: Player;
+  private level!: Level;
   private fires: Fire[] = [];
   private ashParticles: AshParticle[] = [];
   private cameraX: number = 0;
   private state: GameState = 'PLAYING';
+
+  private handleResize = () => this.resize();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -26,9 +28,21 @@ export class Game {
     if (!context) throw new Error('Could not get 2D context');
     this.ctx = context;
     this.input = new Input();
+
+    this.init();
+
+    window.addEventListener('resize', this.handleResize);
+  }
+
+  private init() {
     this.player = new Player(100, 100);
     this.level = new Level();
-    
+    this.fires = [];
+    this.ashParticles = [];
+    this.cameraX = 0;
+    this.state = 'PLAYING';
+    this.lastTime = performance.now();
+
     // Initialize fires
     this.fires.push(new Fire(500, 440, 60, 60));
     this.fires.push(new Fire(800, 240, 80, 80));
@@ -40,9 +54,11 @@ export class Game {
       this.ashParticles.push(new AshParticle(this.canvas.width, this.canvas.height));
     }
 
-    // Set initial canvas size
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+  }
+
+  public reset() {
+    this.init();
   }
 
   private resize() {
@@ -52,12 +68,16 @@ export class Game {
 
   public start() {
     this.isRunning = true;
+    this.lastTime = performance.now();
     requestAnimationFrame(this.loop.bind(this));
   }
 
   public stop() {
     this.isRunning = false;
+    window.removeEventListener('resize', this.handleResize);
+    this.input.cleanup();
   }
+
 
   private loop(timeStamp: number) {
     if (!this.isRunning) return;
@@ -74,10 +94,18 @@ export class Game {
   }
 
   private update(deltaTime: number) {
-    this.player.update(deltaTime, this.input, this.level, this.cameraX);
+    const isDead = this.player.update(deltaTime, this.input, this.level, this.cameraX);
+    if (isDead) {
+      this.state = 'GAMEOVER';
+    }
     
-    // Update fires
-    this.fires.forEach(f => f.update(deltaTime));
+    // Update fires and handle spread
+    const newFires: Fire[] = [];
+    this.fires.forEach(f => {
+      const spawned = f.update(deltaTime);
+      if (spawned) newFires.push(spawned);
+    });
+    this.fires.push(...newFires);
     
     // Water vs Fire collision
     this.player.waterParticles.forEach(p => {
@@ -101,7 +129,7 @@ export class Game {
     this.fires = this.fires.filter(f => f.health > 0);
     
     // Victory Condition
-    if (this.fires.length === 0) {
+    if (this.fires.length === 0 && this.state === 'PLAYING') {
       this.state = 'WON';
     }
 
@@ -178,6 +206,15 @@ export class Game {
     this.ctx.fillStyle = '#fff';
     this.ctx.font = '24px Arial';
     this.ctx.fillText(this.state === 'WON' ? 'You saved the forest!' : 'The inferno was too strong.', this.canvas.width / 2, this.canvas.height / 2 + 50);
-    this.ctx.fillText('Refresh to restart', this.canvas.width / 2, this.canvas.height / 2 + 100);
+    
+    this.ctx.fillStyle = '#ff4500';
+    this.ctx.fillRect(this.canvas.width / 2 - 120, this.canvas.height / 2 + 80, 240, 50);
+    this.ctx.fillStyle = '#fff';
+    this.ctx.font = 'bold 20px Arial';
+    this.ctx.fillText('CLICK TO RESTART', this.canvas.width / 2, this.canvas.height / 2 + 115);
+
+    if (this.input.isMouseDown) {
+      this.reset();
+    }
   }
 }

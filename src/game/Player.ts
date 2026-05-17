@@ -68,8 +68,15 @@ export class Player {
 
     // Refill water if on ground (for now)
     if (this.isGrounded && !input.isMouseDown) {
-      this.waterLevel = Math.min(100, this.waterLevel + 1);
+      this.waterLevel = Math.min(100, this.waterLevel + 0.2); // Slower refill
     }
+
+    // World boundaries and Fall detection
+    if (this.x < 0) this.x = 0;
+    if (this.y > 1000) { // arbitrary death height
+      return true; // Return true to indicate death
+    }
+    return false;
   }
 
   private shootWater(input: Input, cameraX: number) {
