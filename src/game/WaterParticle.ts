@@ -1,8 +1,8 @@
 export class WaterParticle {
   public x: number;
   public y: number;
-  public vx: number;
-  public vy: number;
+  private vx: number;
+  private vy: number;
   public life: number = 100;
   public radius: number = 4;
 
@@ -13,11 +13,12 @@ export class WaterParticle {
     this.vy = Math.sin(angle) * speed;
   }
 
-  public update() {
-    this.x += this.vx;
-    this.y += this.vy;
-    this.vy += 0.2; // Gravity for water
-    this.life -= 2;
+  public update(deltaTime: number) {
+    const dt = deltaTime / 1000;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.vy += 1000 * dt; // Gravity in px/sec^2
+    this.life -= 120 * dt; // Life reduction in units/sec
   }
 
   public draw(ctx: CanvasRenderingContext2D, offsetX: number) {

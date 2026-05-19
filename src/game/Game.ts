@@ -46,11 +46,12 @@ export class Game {
     this.state = 'PLAYING';
     this.lastTime = performance.now();
 
-    // Initialize fires
-    this.fires.push(new Fire(500, 440, 60, 60));
-    this.fires.push(new Fire(800, 240, 80, 80));
-    this.fires.push(new Fire(1100, 140, 100, 100));
-    this.fires.push(new Fire(1500, 290, 120, 120));
+    // Initialize fires (Properly positioned on platforms)
+    this.fires.push(new Fire(500, 440, 60, 60));   // On floor (y=500)
+    this.fires.push(new Fire(500, 340, 60, 60));   // On platform 1 (y=400)
+    this.fires.push(new Fire(800, 220, 80, 80));   // On platform 2 (y=300)
+    this.fires.push(new Fire(1150, 100, 100, 100)); // On platform 3 (y=200)
+    this.fires.push(new Fire(1500, 230, 120, 120)); // On platform 4 (y=350)
 
     // Initialize atmosphere
     for (let i = 0; i < 50; i++) {
@@ -104,9 +105,14 @@ export class Game {
     
     // Update fires and handle spread/smoke
     const newFires: Fire[] = [];
+    // Limit total fires to prevent performance "falling apart"
+    const MAX_FIRES = 20;
+    
     this.fires.forEach(f => {
       const result = f.update(deltaTime);
-      if (result.spawnFire) newFires.push(result.spawnFire);
+      if (result.spawnFire && this.fires.length + newFires.length < MAX_FIRES) {
+        newFires.push(result.spawnFire);
+      }
       if (result.spawnSmoke) {
         this.smokeParticles.push(new SmokeParticle(f.x + f.width / 2, f.y));
       }
@@ -114,7 +120,7 @@ export class Game {
     this.fires.push(...newFires);
     
     // Update smoke
-    this.smokeParticles.forEach(p => p.update());
+    this.smokeParticles.forEach(p => p.update(deltaTime));
     this.smokeParticles = this.smokeParticles.filter(p => p.life > 0);
     
     // Water vs Fire collision
@@ -122,7 +128,7 @@ export class Game {
       const pRect = { x: p.x, y: p.y, width: p.radius * 2, height: p.radius * 2 };
       this.fires.forEach(f => {
         if (checkCollision(pRect, f)) {
-          f.takeDamage(2);
+          f.takeDamage(10); // More damage per particle
           p.life = 0;
         }
       });
@@ -144,11 +150,12 @@ export class Game {
     }
 
     // Update ash
-    this.ashParticles.forEach(p => p.update(this.canvas.width, this.canvas.height, this.cameraX));
+    this.ashParticles.forEach(p => p.update(this.canvas.width, this.canvas.height, this.cameraX, deltaTime));
     
-    // Camera follow
+    // Camera follow (smoothed with deltaTime)
     const targetX = this.player.x - this.canvas.width / 2 + this.player.width / 2;
-    this.cameraX += (targetX - this.cameraX) * 0.1;
+    const lerpFactor = 1 - Math.exp(-deltaTime * 0.005); // Smooth lerp
+    this.cameraX += (targetX - this.cameraX) * lerpFactor;
     this.cameraX = Math.max(0, this.cameraX);
   }
 

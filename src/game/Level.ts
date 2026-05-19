@@ -31,17 +31,20 @@ export class Level {
       ctx.fillStyle = grad;
       ctx.fillRect(drawX, p.y, p.width, p.height);
 
-      // Top edge texture (charred look)
+      // Top edge texture (charred look - consistent)
       ctx.fillStyle = '#1a1a1a';
-      for (let i = 0; i < p.width; i += 5) {
-        const h = Math.random() * 5 + 2;
-        ctx.fillRect(drawX + i, p.y, 4, h);
+      for (let i = 0; i < p.width; i += 10) {
+        // Use i and platform x to create a stable "random" height
+        const h = ((i + p.x) % 7) + 2;
+        ctx.fillRect(drawX + i, p.y, 6, h);
       }
       
-      // Subtle ash details
-      ctx.fillStyle = 'rgba(100, 100, 100, 0.3)';
-      for (let i = 0; i < 5; i++) {
-        ctx.fillRect(drawX + Math.random() * p.width, p.y + Math.random() * p.height, 10, 2);
+      // Subtle ash details (consistent)
+      ctx.fillStyle = 'rgba(100, 100, 100, 0.2)';
+      for (let i = 0; i < p.width; i += 50) {
+        const detailX = (i + p.x * 0.5) % p.width;
+        const detailY = (i * 0.7 + p.y) % p.height;
+        ctx.fillRect(drawX + detailX, p.y + detailY, 15, 2);
       }
     });
   }

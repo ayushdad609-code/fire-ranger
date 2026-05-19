@@ -11,19 +11,20 @@ export class SmokeParticle {
   constructor(x: number, y: number) {
     this.x = x + (Math.random() - 0.5) * 40;
     this.y = y;
-    this.vx = (Math.random() - 0.5) * 1;
-    this.vy = -(Math.random() * 2 + 1);
+    this.vx = (Math.random() - 0.5) * 40; // px/sec
+    this.vy = -(Math.random() * 80 + 40); // px/sec
     this.size = Math.random() * 20 + 10;
     this.rotation = Math.random() * Math.PI * 2;
-    this.rotationSpeed = (Math.random() - 0.5) * 0.1;
+    this.rotationSpeed = (Math.random() - 0.5) * 2; // rad/sec
   }
 
-  public update() {
-    this.x += this.vx;
-    this.y += this.vy;
-    this.life -= 1;
-    this.size += 0.2;
-    this.rotation += this.rotationSpeed;
+  public update(deltaTime: number) {
+    const dt = deltaTime / 1000;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.life -= 50 * dt; // Units per sec
+    this.size += 10 * dt; // Px per sec
+    this.rotation += this.rotationSpeed * dt;
   }
 
   public draw(ctx: CanvasRenderingContext2D, offsetX: number) {

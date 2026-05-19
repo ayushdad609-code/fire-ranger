@@ -3,6 +3,8 @@ export class Fire {
   public y: number;
   public width: number;
   public height: number;
+  private initialWidth: number;
+  private initialHeight: number;
   public health: number = 100;
   public maxHealth: number = 100;
   private spreadTimer: number = 0;
@@ -16,6 +18,8 @@ export class Fire {
     this.y = y;
     this.width = width;
     this.height = height;
+    this.initialWidth = width;
+    this.initialHeight = height;
   }
 
   public update(deltaTime: number): { spawnFire?: Fire, spawnSmoke?: boolean } {
@@ -33,8 +37,10 @@ export class Fire {
 
     if (this.spreadTimer > this.spreadInterval) {
       this.spreadTimer = 0;
+      // Probability check
       if (Math.random() < 0.2) {
         const dir = Math.random() > 0.5 ? 1 : -1;
+        // Ensure new fire has a reasonable size
         spawnFire = new Fire(this.x + dir * 100, this.y, 60, 60);
       }
     }
@@ -44,9 +50,13 @@ export class Fire {
 
   public takeDamage(amount: number) {
     const oldHeight = this.height;
-    this.health -= amount;
-    this.width = (this.health / this.maxHealth) * 60;
-    this.height = (this.health / this.maxHealth) * 60;
+    this.health = Math.max(0, this.health - amount);
+    
+    const scale = this.health / this.maxHealth;
+    this.width = this.initialWidth * scale;
+    this.height = this.initialHeight * scale;
+    
+    // Adjust Y so the fire stays grounded
     this.y += (oldHeight - this.height);
   }
 

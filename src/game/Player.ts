@@ -13,9 +13,9 @@ export class Player {
   
   private vx: number = 0;
   private vy: number = 0;
-  private speed: number = 5;
-  private jumpForce: number = -15;
-  private gravity: number = 0.8;
+  private speed: number = 300; // pixels per second
+  private jumpForce: number = -600; // pixels per second
+  private gravity: number = 1500; // pixels per second squared
   public isGrounded: boolean = false;
 
   public waterParticles: WaterParticle[] = [];
@@ -30,6 +30,7 @@ export class Player {
   }
 
   public update(deltaTime: number, input: Input, level: Level, cameraX: number) {
+    const dt = deltaTime / 1000; // delta time in seconds
     this.animationTimer += deltaTime * 0.01;
 
     // Horizontal movement
@@ -44,7 +45,7 @@ export class Player {
     }
 
     // Move horizontally and check collisions
-    this.x += this.vx;
+    this.x += this.vx * dt;
     this.handleHorizontalCollisions(level.platforms);
 
     // Jump
@@ -54,8 +55,8 @@ export class Player {
     }
 
     // Gravity and vertical movement
-    this.vy += this.gravity;
-    this.y += this.vy;
+    this.vy += this.gravity * dt;
+    this.y += this.vy * dt;
     this.isGrounded = false;
     this.handleVerticalCollisions(level.platforms);
 
@@ -64,22 +65,22 @@ export class Player {
 
     if (input.isMouseDown && this.waterLevel > 0 && this.shootCooldown <= 0) {
       this.shootWater(input, cameraX);
-      this.waterLevel -= 0.5;
+      this.waterLevel = Math.max(0, this.waterLevel - 0.5);
       this.shootCooldown = 50; // 50ms between particles
     }
 
     // Update particles
-    this.waterParticles.forEach(p => p.update());
+    this.waterParticles.forEach(p => p.update(deltaTime));
     this.waterParticles = this.waterParticles.filter(p => p.life > 0);
 
-    // Refill water if on ground (for now)
+    // Refill water if on ground
     if (this.isGrounded && !input.isMouseDown) {
-      this.waterLevel = Math.min(100, this.waterLevel + 0.2); // Slower refill
+      this.waterLevel = Math.min(100, this.waterLevel + 10 * dt); // 10 units per second
     }
 
     // World boundaries and Fall detection
     if (this.x < 0) this.x = 0;
-    if (this.y > 1000) { // arbitrary death height
+    if (this.y > 2000) { // Increased death height for safety
       return true; // Return true to indicate death
     }
     return false;
@@ -94,7 +95,7 @@ export class Player {
     const targetY = input.mouseY;
     const angle = Math.atan2(targetY - startY, targetX - startX);
     
-    this.waterParticles.push(new WaterParticle(startX, startY, angle, 12));
+    this.waterParticles.push(new WaterParticle(startX, startY, angle, 600)); // 600 px/sec
   }
 
   private handleHorizontalCollisions(platforms: Rect[]) {
